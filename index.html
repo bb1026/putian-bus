@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>莆田公交查询</title>
+<meta name="description" content="莆田市公交线路查询：查线路、查站点、换乘查询、冬季首末班表。静态路线数据，无实时到站。">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f6f8;color:#222;font-size:16px;line-height:1.5}
+header{background:#0b6fa4;color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:10}
+header h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;font-size:13px;opacity:.9}
+.wrap{max-width:680px;margin:0 auto;padding:12px 12px 40px}
+.search{display:flex;gap:8px;margin:4px 0 10px}
+.search input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid #ccc;border-radius:10px;background:#fff}
+.search button{font-size:15px;padding:10px 14px;border:0;border-radius:10px;background:#0b6fa4;color:#fff;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border:1px solid #0b6fa4;background:#fff;color:#0b6fa4;border-radius:999px;padding:5px 12px;font-size:14px;cursor:pointer}
+.chip.on{background:#0b6fa4;color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;text-align:center;padding:9px 0;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:15px;cursor:pointer}
+.tab.on{background:#0b6fa4;color:#fff;border-color:#0b6fa4}
+.card{background:#fff;border:1px solid #e3e6e8;border-radius:12px;padding:12px;margin-bottom:10px}
+.line-name{font-size:18px;font-weight:700}
+.line-meta{color:#555;font-size:14px;margin-top:4px;word-break:break-word}
+.badge{display:inline-block;background:#e8f2f8;color:#0b6fa4;border-radius:6px;padding:1px 7px;font-size:12px;margin-left:6px}
+.dir-tabs{display:flex;gap:6px;margin:10px 0}
+.dir-tab{flex:1;padding:7px 4px;text-align:center;border:1px solid #ddd;border-radius:8px;background:#f7f7f7;font-size:14px;cursor:pointer;word-break:break-word}
+.dir-tab.on{background:#0b6fa4;color:#fff;border-color:#0b6fa4}
+.stops{list-style:none;margin:0;padding:0}
+.stops li{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid #f0f0f0;cursor:pointer;align-items:baseline}
+.stops li:last-child{border-bottom:0}
+.stops .no{flex:0 0 28px;text-align:center;background:#eef3f6;border-radius:50%;width:28px;height:28px;line-height:28px;font-size:13px;color:#0b6fa4}
+.stops .sn{word-break:break-word}
+.tag{display:inline-block;background:#f0f0f0;border-radius:6px;padding:0 6px;font-size:12px;color:#555;margin-left:6px}
+.muted{color:#777;font-size:13px}
+.hint{color:#555;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #eee;padding:7px 4px;text-align:left;vertical-align:top;word-break:break-word}
+th{background:#f7f7f7}
+input[type=text]{font-size:16px}
+.plan-row{display:flex;gap:8px;margin-bottom:8px}
+.plan-row input{flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:10px}
+.plan-row button{padding:10px 16px;border:0;border-radius:10px;background:#0b6fa4;color:#fff}
+footer{color:#777;font-size:13px;line-height:1.7}
+footer a{color:#0b6fa4}
+.note{background:#fff7e0;border:1px solid #f0d9a0;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>莆田公交查询</h1>
+  <p>查线路 · 查站点 · 换乘 · 首末班表 — 静态路线数据</p>
+</header>
+<div class="wrap">
+  <div class="note">本站为静态路线查询，<b>无实时到站</b>。实时到站请用“莆田智慧行”APP 或“莆田公交”微信服务号查询。</div>
+
+  <div class="search">
+    <input id="q" type="text" inputmode="search" placeholder="输入线路号（如 252）或站名（如 天九湾）" autocomplete="off">
+    <button id="searchBtn" type="button">搜索</button>
+  </div>
+  <div class="chips" id="areaChips"></div>
+  <div class="tabs">
+    <div class="tab on" data-tab="lines">查线路</div>
+    <div class="tab" data-tab="stations">查站点</div>
+    <div class="tab" data-tab="transfer">换乘查询</div>
+    <div class="tab" data-tab="timetable">首末班表</div>
+  </div>
+
+  <div id="view-lines"></div>
+  <div id="view-stations" style="display:none"></div>
+  <div id="view-transfer" style="display:none"></div>
+  <div id="view-timetable" style="display:none"></div>
+
+  <footer>
+    <p>数据：线路、站点、首末班、票价来自车来了（Chelaile）公开数据，2026-12-02 通过其开源中转服务拉取并核对；冬季首末班与 2026-11-02 线路变更公告（1/6/8/10 路）交叉核对。数据日期：2026-12-02。</p>
+    <p>来源：车来了 chelaile（ts-api.tundrey.com 中转）· 莆田市交通运输局 2026-11-02 线路变更公告 · 莆田市公交集团 2026 年冬季首末班时间（2026-10-08 起执行）。</p>
+    <p>注意：线路可能临时调整，出行前请以站牌和公交集团公告为准。D 字头多为定制/通勤专线（学校、园区），仅在特定时间发车。</p>
+  </footer>
+</div>
+<script>
+"use strict";
+var ROUTES = [];
+var stationIndex = {}; // station name -> [{line, direction, order}]
+var AREAS = ["全部","城厢/荔城","涵江","秀屿","仙游","湄洲岛","夜班","跨区"];
+var curArea = "全部";
+var curTab = "lines";
+var curLine = null; // name
+var curDir = 0;
+
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function fmtTime(t){ return t ? t : "—"; }
+function fmtPrice(p){ return p ? p : "未公布"; }
+
+function buildIndex(){
+  stationIndex = {};
+  ROUTES.forEach(function(r){
+    (r.directions||[]).forEach(function(d){
+      (d.stations||[]).forEach(function(s){
+        if(!stationIndex[s.name]) stationIndex[s.name]=[];
+        stationIndex[s.name].push({line:r.name, direction:d.direction, order:s.order, start:d.start, end:d.end});
+      });
+    });
+  });
+}
+
+function lineCard(r){
+  var dirs = (r.directions||[]).map(function(d){ return esc(d.start)+" → "+esc(d.end); }).join("；");
+  var stCount = (r.directions||[]).reduce(function(a,d){ return a + (d.stations||[]).length; }, 0);
+  var displayName = /^\d+$/.test(r.name) ? r.name + "路" : r.name;
+  var html = '<div class="card" data-line="'+esc(r.name)+'">'
+    + '<div class="line-name">'+esc(displayName)+'<span class="badge">'+esc(r.area||"")+'</span>'
+    + (r.timetableOnly ? '<span class="badge">仅首末班</span>' : '') + '</div>'
+    + '<div class="line-meta">'+esc(r.start||"")+' → '+esc(r.end||"")+'</div>'
+    + '<div class="line-meta">首班 '+fmtTime(r.first)+' · 末班 '+fmtTime(r.last)+' · 票价 '+esc(fmtPrice(r.price))
+    + (r.timetableOnly ? '' : ' · 站点 '+stCount+' 个（双向合计）') + '</div>'
+    + (dirs ? '<div class="line-meta muted">'+dirs+'</div>' : '')
+    + '</div>';
+  return html;
+}
+
+function renderLines(list){
+  var el = document.getElementById("view-lines");
+  if(!list.length){ el.innerHTML = '<p class="hint">没有找到相关线路。试试输入线路号（如 252、231、1）或站名。</p>'; return; }
+  el.innerHTML = '<p class="muted">共 '+list.length+' 条线路，点击查看站点。</p>' + list.map(lineCard).join("");
+  el.querySelectorAll(".card").forEach(function(card){
+    card.addEventListener("click", function(){ showLineDetail(card.getAttribute("data-line")); });
+  });
+}
+
+function showLineDetail(name){
+  var r = ROUTES.find(function(x){ return x.name===name; });
+  if(!r) return;
+  curLine = name;
+  var dirs = r.directions||[];
+  var di = dirs.findIndex(function(d){ return d.direction===curDir; });
+  if(di<0) di=0;
+  curDir = dirs.length ? dirs[di].direction : 0;
+  var el = document.getElementById("view-lines");
+  var html = '<p><a href="#" id="backLines">← 返回线路列表</a></p>' + lineCard(r);
+  if(r.timetableOnly || !dirs.length){
+    html += '<div class="card"><p class="hint">该线路仅收录首末班，站点未核实，暂不展示站点列表。</p></div>';
+    el.innerHTML = html;
+  } else {
+    html += '<div class="card"><div class="dir-tabs">'
+      + dirs.map(function(d,i){ return '<div class="dir-tab'+(i===di?' on':'')+'" data-i="'+i+'">'+esc(d.start)+' → '+esc(d.end)+'</div>'; }).join("")
+      + '</div><div class="line-meta">首班 '+fmtTime(dirs[di].first)+' · 末班 '+fmtTime(dirs[di].last)+' · 票价 '+esc(fmtPrice(dirs[di].price))+' · 共 '+(dirs[di].stations||[]).length+' 站</div>'
+      + '<ol class="stops">'
+      + (dirs[di].stations||[]).map(function(s){
+          return '<li data-station="'+esc(s.name)+'"><span class="no">'+s.order+'</span><span class="sn">'+esc(s.name)
+            + (s.order===1 ? '<span class="tag">起点</span>' : '')
+            + (s.order===(dirs[di].stations||[]).length ? '<span class="tag">终点</span>' : '')
+            + '</span></li>';
+        }).join("")
+      + '</ol><p class="muted">点站名可查看经过该站的其他线路。</p></div>';
+    el.innerHTML = html;
+    el.querySelectorAll(".dir-tab").forEach(function(t){
+      t.addEventListener("click", function(e){ e.stopPropagation(); curDir = dirs[+t.getAttribute("data-i")].direction; showLineDetail(name); });
+    });
+    el.querySelectorAll(".stops li").forEach(function(li){
+      li.addEventListener("click", function(){ showStation(li.getAttribute("data-station")); });
+    });
+  }
+  document.getElementById("backLines").addEventListener("click", function(e){ e.preventDefault(); applySearch(); });
+  el.scrollIntoView();
+}
+
+function showStation(name){
+  switchTab("stations");
+  document.getElementById("q").value = name;
+  renderStations(name);
+}
+
+function renderStations(q){
+  var el = document.getElementById("view-stations");
+  q = (q||"").trim();
+  if(!q){ el.innerHTML = '<p class="hint">在上方搜索框输入站名，如“天九湾”“万达”“火车站”，最多显示 12 条匹配站点。</p>'; return; }
+  var names = Object.keys(stationIndex).filter(function(n){ return n.indexOf(q)!==-1; }).sort().slice(0,12);
+  if(!names.length){ el.innerHTML = '<p class="hint">没有找到包含“'+esc(q)+'”的站点。试试换个关键词，如“万达”“市政府”“涵江”。</p>'; return; }
+  el.innerHTML = names.map(function(n){
+    var lines = stationIndex[n];
+    var uniq = [];
+    lines.forEach(function(x){ if(uniq.indexOf(x.line)===-1) uniq.push(x.line); });
+    return '<div class="card"><div class="line-name">'+esc(n)+'</div>'
+      + '<div class="line-meta">经过线路（'+uniq.length+' 条）：'+uniq.map(function(l){ return '<a href="#" data-line="'+esc(l)+'">'+esc(l)+'</a>'; }).join("、")+'</div></div>';
+  }).join("");
+  el.querySelectorAll("a[data-line]").forEach(function(a){
+    a.addEventListener("click", function(e){ e.preventDefault(); switchTab("lines"); showLineDetail(a.getAttribute("data-line")); });
+  });
+}
+
+function applySearch(){
+  var q = document.getElementById("q").value.trim();
+  var list = ROUTES.filter(function(r){ return curArea==="全部" || r.area===curArea; });
+  if(q){
+    var qn = q.replace(/路$/,"");
+    var byLine = list.filter(function(r){ return r.name.indexOf(qn)!==-1 || r.name===q; });
+    if(byLine.length){ renderLines(byLine); return; }
+    // station search fallback: show stations view
+    switchTab("stations");
+    renderStations(q);
+    return;
+  }
+  renderLines(list);
+}
+
+function switchTab(tab){
+  curTab = tab;
+  document.querySelectorAll(".tab").forEach(function(t){ t.classList.toggle("on", t.getAttribute("data-tab")===tab); });
+  ["lines","stations","transfer","timetable"].forEach(function(t){
+    document.getElementById("view-"+t).style.display = (t===tab) ? "" : "none";
+  });
+  if(tab==="lines") applySearch();
+  if(tab==="stations") renderStations(document.getElementById("q").value);
+  if(tab==="transfer") renderTransfer();
+  if(tab==="timetable") renderTimetable();
+}
+
+function stationOptions(){
+  return Object.keys(stationIndex).sort();
+}
+
+function renderTransfer(){
+  var el = document.getElementById("view-transfer");
+  var opts = stationOptions().map(function(n){ return '<option value="'+esc(n)+'">'; }).join("");
+  el.innerHTML = '<div class="card"><p class="hint">输入起点站和终点站站名（须与站名完全一致，可从下拉里选），先找直达，再找换乘一次。</p>'
+    + '<datalist id="stList">'+opts+'</datalist>'
+    + '<div class="plan-row"><input id="fromSt" list="stList" type="text" placeholder="起点站，如：市政府"><input id="toSt" list="stList" type="text" placeholder="终点站，如：莆田火车站"></div>'
+    + '<div class="plan-row"><button id="planBtn" type="button">查询换乘</button></div>'
+    + '<div id="planResult"></div></div>';
+  document.getElementById("planBtn").addEventListener("click", doPlan);
+}
+
+function findLinesAt(station){
+  var out = [];
+  ROUTES.forEach(function(r){
+    (r.directions||[]).forEach(function(d){
+      var idx = (d.stations||[]).findIndex(function(s){ return s.name===station; });
+      if(idx>=0) out.push({line:r, dir:d, order:(d.stations[idx]||{}).order, idx:idx});
+    });
+  });
+  return out;
+}
+
+function doPlan(){
+  var from = document.getElementById("fromSt").value.trim();
+  var to = document.getElementById("toSt").value.trim();
+  var res = document.getElementById("planResult");
+  if(!from || !to){ res.innerHTML = '<p class="hint">请先填写起点站和终点站。</p>'; return; }
+  if(from===to){ res.innerHTML = '<p class="hint">起点和终点是同一站，不用坐车。</p>'; return; }
+  var html = "";
+  // direct
+  var direct = [];
+  ROUTES.forEach(function(r){
+    (r.directions||[]).forEach(function(d){
+      var a = (d.stations||[]).findIndex(function(s){ return s.name===from; });
+      var b = (d.stations||[]).findIndex(function(s){ return s.name===to; });
+      if(a>=0 && b>a) direct.push({line:r, dir:d, stops:b-a, from:from, to:to});
+    });
+  });
+  direct.sort(function(x,y){ return x.stops-y.stops; });
+  if(direct.length){
+    html += '<h3>直达（'+direct.length+' 个方案）</h3>' + direct.slice(0,6).map(function(x){
+      return '<div class="card"><b>'+esc(x.line.name)+'</b>（'+esc(x.dir.start)+' → '+esc(x.dir.end)+'）<br>共 '+x.stops+' 站：'+esc(from)+' → '+esc(to)+'，首班 '+fmtTime(x.dir.first)+' · 末班 '+fmtTime(x.dir.last)+'</div>';
+    }).join("");
+  } else {
+    html += '<p class="hint">没有直达线路。</p>';
+  }
+  // one transfer
+  var fromLines = findLinesAt(from);
+  var toLines = findLinesAt(to);
+  var plans = [];
+  fromLines.forEach(function(f){
+    toLines.forEach(function(t){
+      if(f.line.name===t.line.name) return;
+      (f.dir.stations||[]).forEach(function(fs){
+        if(fs.order <= f.order) return;
+        (t.dir.stations||[]).forEach(function(ts){
+          if(ts.name===fs.name && ts.order < t.order){
+            var total = (fs.order - f.order) + (t.order - ts.order);
+            if(total<=50) plans.push({l1:f.line, d1:f.dir, l2:t.line, d2:t.dir, transfer:fs.name, s1:fs.order-f.order, s2:t.order-ts.order, total:total});
+          }
+        });
+      });
+    });
+  });
+  plans.sort(function(a,b){ return a.total-b.total; });
+  var seen = {}, top = [];
+  plans.forEach(function(p){
+    var k = p.l1.name+"|"+p.l2.name+"|"+p.transfer;
+    if(!seen[k]){ seen[k]=1; top.push(p); }
+  });
+  top = top.slice(0,6);
+  if(top.length){
+    html += '<h3>换乘一次（'+top.length+' 个方案）</h3>' + top.map(function(p){
+      return '<div class="card"><b>'+esc(p.l1.name)+'</b>（'+esc(p.d1.start)+' → '+esc(p.d1.end)+'，'+p.s1+' 站）→ 在 <b>'+esc(p.transfer)+'</b> 换乘 <b>'+esc(p.l2.name)+'</b>（'+esc(p.d2.start)+' → '+esc(p.d2.end)+'，'+p.s2+' 站）<br>共 '+p.total+' 站</div>';
+    }).join("");
+  } else if(!direct.length){
+    html += '<p class="hint">没有找到一次换乘方案（按站名完全匹配计算，换乘总站数上限 50 站）。试试换个附近的站名。</p>';
+  }
+  res.innerHTML = html;
+}
+
+function renderTimetable(){
+  var el = document.getElementById("view-timetable");
+  var rows = ROUTES.map(function(r){
+    var per = (r.directions||[]).map(function(d){ return esc(d.start)+'：'+fmtTime(d.first)+'—'+fmtTime(d.last); }).join("<br>");
+    return '<tr><td><b>'+esc(r.name)+'</b></td><td>'+esc(r.start||"")+' → '+esc(r.end||"")+'</td><td>'+(r.timetableOnly ? '仅首末班' : per)+'</td><td>'+esc(fmtPrice(r.price))+'</td></tr>';
+  }).join("");
+  el.innerHTML = '<div class="card"><p class="hint">2026 年冬季首末班（2026-10-08 起执行），以车来了数据为准；个别线路与公交集团公布表有几分钟出入，以站牌为准。</p>'
+    + '<table><tr><th>线路</th><th>起讫站</th><th>首班—末班</th><th>票价</th></tr>'+rows+'</table></div>';
+}
+
+function renderChips(){
+  var el = document.getElementById("areaChips");
+  el.innerHTML = AREAS.map(function(a){ return '<span class="chip'+(a===curArea?' on':'')+'" data-area="'+a+'">'+a+'</span>'; }).join("");
+  el.querySelectorAll(".chip").forEach(function(c){
+    c.addEventListener("click", function(){ curArea = c.getAttribute("data-area"); renderChips(); switchTab("lines"); });
+  });
+}
+
+document.getElementById("searchBtn").addEventListener("click", function(){ applySearch(); });
+document.getElementById("q").addEventListener("keydown", function(e){ if(e.key==="Enter"){ applySearch(); } });
+document.querySelectorAll(".tab").forEach(function(t){
+  t.addEventListener("click", function(){ switchTab(t.getAttribute("data-tab")); });
+});
+
+fetch("data/routes.json").then(function(r){ return r.json(); }).then(function(data){
+  ROUTES = data;
+  buildIndex();
+  renderChips();
+  renderLines(ROUTES);
+}).catch(function(err){
+  document.getElementById("view-lines").innerHTML = '<p class="hint">数据加载失败：请用 HTTP 方式打开本站（例如部署到 GitHub Pages 后访问），不要直接双击本地文件。错误：'+esc(err && err.message ? err.message : err)+'</p>';
+});
+</script>
+</body>
+</html>
